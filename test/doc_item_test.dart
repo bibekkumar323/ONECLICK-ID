@@ -74,10 +74,7 @@ void main() {
     });
 
     test('handles missing fields in Map with defaults', () {
-      final map = {
-        'id': 'test-5',
-        'title': 'Incomplete',
-      };
+      final map = {'id': 'test-5', 'title': 'Incomplete'};
 
       final doc = DocItem.fromMap(map);
 

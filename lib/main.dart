@@ -1,11 +1,12 @@
-import 'dart:io';
+import 'dart:io' show File, Directory;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:pdfx/pdfx.dart';
+import 'package:pdfx/pdfx.dart' as pdfx;
 
 const String kDocsBox = 'docs_box';
 const int kFreeLimit = 4;
@@ -25,10 +26,7 @@ class OneClickIDApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'OneClick ID',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.indigo,
-      ),
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
       home: const HomeScreen(),
     );
   }
@@ -52,22 +50,22 @@ class DocItem {
   });
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'title': title,
-        'category': category,
-        'filePath': filePath,
-        'fileType': fileType,
-        'isQuickShow': isQuickShow,
-      };
+    'id': id,
+    'title': title,
+    'category': category,
+    'filePath': filePath,
+    'fileType': fileType,
+    'isQuickShow': isQuickShow,
+  };
 
   static DocItem fromMap(Map m) => DocItem(
-        id: (m['id'] ?? '') as String,
-        title: (m['title'] ?? '') as String,
-        category: (m['category'] ?? 'Other') as String,
-        filePath: (m['filePath'] ?? '') as String,
-        fileType: (m['fileType'] ?? 'image') as String,
-        isQuickShow: (m['isQuickShow'] ?? false) as bool,
-      );
+    id: (m['id'] ?? '') as String,
+    title: (m['title'] ?? '') as String,
+    category: (m['category'] ?? 'Other') as String,
+    filePath: (m['filePath'] ?? '') as String,
+    fileType: (m['fileType'] ?? 'image') as String,
+    isQuickShow: (m['isQuickShow'] ?? false) as bool,
+  );
 }
 
 class HomeScreen extends StatelessWidget {
@@ -96,10 +94,7 @@ class HomeScreen extends StatelessWidget {
         int countFor(String c) => docs.where((d) => d.category == c).length;
 
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('OneClick ID'),
-            centerTitle: true,
-          ),
+          appBar: AppBar(title: const Text('OneClick ID'), centerTitle: true),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () {
               Navigator.push(
@@ -144,11 +139,11 @@ class HomeScreen extends StatelessWidget {
                     itemCount: categories.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.25,
-                    ),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 1.25,
+                        ),
                     itemBuilder: (context, i) {
                       final c = categories[i];
                       final n = countFor(c);
@@ -250,10 +245,13 @@ class CategoryListScreen extends StatelessWidget {
                             context: context,
                             builder: (context) => AlertDialog(
                               title: const Text('Delete Document?'),
-                              content: Text('Delete "${d.title}"? This cannot be undone.'),
+                              content: Text(
+                                'Delete "${d.title}"? This cannot be undone.',
+                              ),
                               actions: [
                                 TextButton(
-                                  onPressed: () => Navigator.pop(context, false),
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
                                   child: const Text('Cancel'),
                                 ),
                                 TextButton(
@@ -278,14 +276,15 @@ class CategoryListScreen extends StatelessWidget {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                  content: Text('Document deleted ✅')),
+                                content: Text('Document deleted ✅'),
+                              ),
                             );
                           } catch (e) {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                  content:
-                                      Text('Error deleting document: $e')),
+                                content: Text('Error deleting document: $e'),
+                              ),
                             );
                           }
                         },
@@ -319,16 +318,15 @@ class AddDocumentScreen extends StatelessWidget {
   Future<void> _importFromGallery(BuildContext context) async {
     try {
       final picker = ImagePicker();
-      final XFile? picked =
-          await picker.pickImage(source: ImageSource.gallery);
+      final XFile? picked = await picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return;
 
       final pickedFile = File(picked.path);
       if (!await pickedFile.exists()) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Image file not found')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Image file not found')));
         return;
       }
 
@@ -345,9 +343,9 @@ class AddDocumentScreen extends StatelessWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error importing image: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error importing image: $e')));
     }
   }
 
@@ -365,18 +363,15 @@ class AddDocumentScreen extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => PreviewScreen(
-            path: path,
-            type: PreviewType.pdf,
-            allowSave: true,
-          ),
+          builder: (_) =>
+              PreviewScreen(path: path, type: PreviewType.pdf, allowSave: true),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error picking PDF: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error picking PDF: $e')));
     }
   }
 
@@ -526,30 +521,50 @@ class _PreviewScreenState extends State<PreviewScreen> {
       await box.put(id, doc.toMap());
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Saved to vault ✅')),
-      );
-      
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Saved to vault ✅')));
+
       // Pop all routes to return to home screen
       if (mounted && Navigator.canPop(context)) {
         Navigator.popUntil(context, (route) => route.isFirst);
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error saving document: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error saving document: $e')));
     }
   }
 
   Widget _buildPdfViewer() {
-    return FutureBuilder<PdfDocument>(
-      future: PdfDocument.openFile(widget.path),
+    // Web doesn't support file access for PDFs - show placeholder
+    if (kIsWeb) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.picture_as_pdf, size: 48),
+              const SizedBox(height: 16),
+              const Text(
+                'PDF Preview\n\nWeb version shows file info only\nDesktop/Mobile: Full PDF support',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Desktop/Mobile: Load PDF
+    return FutureBuilder<pdfx.PdfDocument>(
+      future: pdfx.PdfDocument.openFile(widget.path),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError || snapshot.data == null) {
@@ -596,7 +611,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fileName = widget.path.split(Platform.pathSeparator).last;
+    // Get filename - handle both desktop and web paths
+    final fileName = widget.path.split('/').last.split('\\').last;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Preview')),
@@ -617,7 +633,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 child: widget.type == PreviewType.image
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: Image.file(File(widget.path), fit: BoxFit.contain),
+                        child: Image.file(
+                          File(widget.path),
+                          fit: BoxFit.contain,
+                        ),
                       )
                     : _buildPdfViewer(),
               ),
