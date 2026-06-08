@@ -469,6 +469,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<String> _copyIntoAppVault(String originalPath) async {
+    if (kIsWeb) {
+      throw Exception('Saving to vault is not supported on web.');
+    }
+
     try {
       final origFile = File(originalPath);
       if (!await origFile.exists()) {
@@ -493,6 +497,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   Future<void> _save() async {
     try {
+      if (kIsWeb) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Save to vault is not supported on web. Use desktop or mobile to save documents.',
+            ),
+          ),
+        );
+        return;
+      }
+
       final box = Hive.box(kDocsBox);
 
       if (box.length >= kFreeLimit) {
@@ -537,6 +553,24 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
+  Future<pdfx.PdfDocument> _loadPdfDocument() async {
+    if (kIsWeb) {
+      throw Exception('PDF preview is not supported on web.');
+    }
+
+    final file = File(widget.path);
+    if (!await file.exists()) {
+      throw Exception('PDF file not found: ${widget.path}');
+    }
+
+    try {
+      return await pdfx.PdfDocument.openFile(widget.path);
+    } catch (e) {
+      final bytes = await file.readAsBytes();
+      return await pdfx.PdfDocument.openData(bytes);
+    }
+  }
+
   Widget _buildPdfViewer() {
     // Web doesn't support file access for PDFs - show placeholder
     if (kIsWeb) {
@@ -559,9 +593,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
       );
     }
 
-    // Desktop/Mobile: Load PDF
     return FutureBuilder<pdfx.PdfDocument>(
-      future: pdfx.PdfDocument.openFile(widget.path),
+      future: _loadPdfDocument(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -577,7 +610,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   const Icon(Icons.picture_as_pdf, size: 48),
                   const SizedBox(height: 16),
                   Text(
-                    'PDF Ready ✅\n\n${snapshot.data?.pagesCount ?? '?'} pages',
+                    'PDF Failed to load:\n${snapshot.error ?? 'Unknown error'}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16),
                   ),
@@ -587,7 +620,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           );
         }
 
-        final doc = snapshot.data;
+        final doc = snapshot.data!;
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -597,7 +630,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 const Icon(Icons.picture_as_pdf, size: 48),
                 const SizedBox(height: 16),
                 Text(
-                  'PDF Loaded ✅\n\n${doc!.pagesCount} pages\n\nSwipe to navigate',
+                  'PDF Loaded ✅\n\n${doc.pagesCount} pages\n\nSwipe to navigate',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 16),
                 ),
@@ -664,10 +697,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              if (kIsWeb)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Saving to vault is not supported on web. Use desktop or mobile to save documents.',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                ),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _save,
+                  onPressed: kIsWeb ? null : _save,
                   icon: const Icon(Icons.lock),
                   label: const Text('Save to Vault'),
                 ),
